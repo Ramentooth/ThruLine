@@ -2587,6 +2587,7 @@ function museContext(e){
       ? 'They have started today\'s entry. Here is the draft so far:\n\n' + draft +
         '\n\nOpen the conversation from what is actually in that draft.'
       : 'Today\'s entry is still blank — they have opened it and want to talk before they write.') +
+    sourceBlock(e) +
     '\n\nSay the first thing.';
 }
 
@@ -2602,11 +2603,12 @@ function renderMuse(e){
   html += '</div><div class="ask">' +
     '<textarea id="museBox" rows="1" placeholder="Say something back…"></textarea>' +
     '<button class="btn primary" id="museSend">Send</button></div>' +
+    sourcesHTML(e) +
     '<div class="editor-meta" style="margin-top:14px"><span class="spacer"></span>' +
     '<button class="btn sm ghost" id="museClear">Clear</button></div></div>';
   host.innerHTML = html;
 
-  autoGrow($('#museBox'), museSend);
+  autoGrow($('#museBox'), museSend, true);
   $('#museSend').onclick = museSend;
   $('#museClear').onclick = () => {
     if (!confirm('Clear this conversation? Your entry is untouched.')) return;
@@ -2615,12 +2617,34 @@ function renderMuse(e){
   };
 }
 
-/* Shared by both chat boxes. */
-function autoGrow(box, onSend){
+/* Enter sends and Shift+Enter breaks the line, the way every other chat box
+   works. Three things have to be let through:
+
+   - a touch keyboard, which has no Shift to hold, so Return there has to stay
+     a Return and the send button does the sending;
+   - an IME mid-composition, or choosing a candidate with Enter would fire the
+     message instead of accepting the word (keyCode 229 is the older browsers'
+     way of saying the same thing);
+   - Cmd/Ctrl+Enter, which already sent before this and costs nothing to keep. */
+function sendOnEnter(ev, onSend){
+  if (ev.key !== 'Enter') return;
+  if (ev.metaKey || ev.ctrlKey){ ev.preventDefault(); onSend(); return; }
+  if (ev.shiftKey || ev.altKey) return;
+  if (ev.isComposing || ev.keyCode === 229) return;
+  if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) return;
+  ev.preventDefault();
+  onSend();
+}
+
+/* Shared by the boxes that are not the chat composer. `enterSends` is opt-in:
+   the lesson box is prose you may want a line break in, and losing a
+   half-written lesson to a stray Return is worse than reaching for Save. */
+function autoGrow(box, onSend, enterSends){
   if (!box) return;
   const grow = () => { box.style.height = 'auto'; box.style.height = Math.min(box.scrollHeight, 180) + 'px'; };
   box.addEventListener('input', grow);
   box.addEventListener('keydown', ev => {
+    if (enterSends){ sendOnEnter(ev, onSend); return; }
     if (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey)){ ev.preventDefault(); onSend(); }
   });
 }
@@ -2717,6 +2741,21 @@ async function goDeeper(){
       if (cp && cp.concepts.length){
         const echoWords = (cp.echoes || []).concat(e.__echoes.map(r => (r.entry.ai.themes || [])[0]).filter(Boolean));
         runThinking(cp.concepts, Array.from(new Set(echoWords)).slice(0, 5), '#museOut');
+      }
+
+      /* The same whole-journal search the reflection runs, so this can open on
+         something from months ago instead of only the last fortnight. It runs
+         under the thinking animation, which is what that animation is for. If
+         a reflection was written first it already paid for one, so reuse it
+         rather than search the whole journal twice for the same entry — and a
+         failed search is not worth losing the conversation over. */
+      if (!(e.sources && e.sources.passages && e.sources.passages.length)){
+        try{
+          const found = await searchSources(e);
+          if (found) e.sources = found;
+        }catch(err){
+          e.sources = { at: Date.now(), failed: (err && err.message) || 'search failed', passages: [] };
+        }
       }
     } else {
       e.__echoes = findEchoes(e, []);
@@ -2873,9 +2912,7 @@ function wireComposer(){
   const box = $('#chatBox');
   if (box){
     box.addEventListener('input', fitComposer);
-    box.addEventListener('keydown', ev => {
-      if (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey)){ ev.preventDefault(); chatSend(); }
-    });
+    box.addEventListener('keydown', ev => sendOnEnter(ev, chatSend));
     fitComposer();
   }
   $('#chatSend').onclick = chatSend;
