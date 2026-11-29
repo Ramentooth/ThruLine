@@ -92,6 +92,8 @@ The sent-message bubble uses `--ubub` / `--ubub-fg` / `--ubub-line`, which point
 
 The composer changes shape with the text. It is a grid: one row while the message fits on a line, and `fitComposer()` adds `multi` the moment it wraps, which drops the controls to a second row and gives the text the full width — otherwise a long message is typed into a narrow column with the buttons holding open an empty gap beside it. Height and row layout are the same decision, so one function makes both, and everything that changes the text calls it. It measures twice on purpose: once at the narrow width, which is what decides whether the text wraps at all, then again in the layout it ends up in, because going wide re-wraps the text onto fewer lines and a height taken before the swap leaves a dead gap underneath. Past `COMPOSER_MAX` (260px) the box stops growing and scrolls.
 
+Enter sends; Shift+Enter breaks the line. This is on in the chat composer and in Go deeper, and deliberately off in the lesson box, which is prose you may want a line break in. `sendOnEnter()` lets three cases through: a touch keyboard, which has no Shift to hold, so Return stays a Return there and the button does the sending; an IME mid-composition, or choosing a candidate with Enter would fire the message instead of accepting the word; and Cmd/Ctrl+Enter, which already worked.
+
 Reflect used to hold a thread too, which made it a second, worse version of Go
 deeper. It doesn't any more. The reflections and threads you'd already written
 were not thrown away: on first load `migrateReflections()` appends each one to
@@ -118,6 +120,8 @@ today share no vocabulary, so `findEchoes` can never put them together, and a
 model reading both does it instantly. Every quote is checked against the entry
 it claims before it goes anywhere (`verifyPassages`, whitespace-insensitive);
 anything that isn't word for word is thrown out and counted.
+
+Both surfaces run it. Reflect searches every time, so the reflection is always reading a current journal. Go deeper searches when it opens a conversation, unless a reflection was written first and already paid for one — the entry has not changed between the two presses, and reading the whole journal twice for one day is just cost. Below 15 words there is nothing to search from, so it is skipped; a search that fails records the failure and the conversation goes ahead without it. Both panels show the same `sourcesHTML` receipt, so what came back can be checked rather than taken on faith.
 
 **The reflection call** then reasons over that instead of scanning for it.
 
