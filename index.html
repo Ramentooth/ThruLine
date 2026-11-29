@@ -302,17 +302,33 @@ body.chatmode{overflow:hidden;}
 
 /* ---- the composer ---- */
 .cg-comp{padding:6px 20px 16px;}
+/* One line of text and everything sits on one row, a pill. The moment the
+   text wraps, the controls drop underneath and the text takes the whole
+   width — otherwise a long message gets typed into a narrow column with the
+   buttons holding open an empty gap beside it. `multi` is set by
+   fitComposer() the same moment the height is measured. */
 .comp-in{
-  max-width:728px; margin:0 auto; display:flex; align-items:flex-end; gap:8px;
-  background:var(--panel); border:1px solid var(--line); border-radius:27px;
-  padding:6px 6px 6px 18px;
+  max-width:728px; margin:0 auto; display:grid; grid-template-columns:1fr auto;
+  align-items:center; column-gap:8px;
+  background:var(--panel); border:1px solid var(--line); border-radius:28px;
+  padding:5px 6px 5px 18px;
+  transition:border-radius .14s ease;
 }
 .comp-in:focus-within{border-color:var(--line2);}
 .comp-in textarea{
-  flex:1; min-width:0; resize:none; background:none; border:0; outline:none;
-  font-size:16px; line-height:1.45; padding:11px 0; max-height:184px;
+  grid-row:1; grid-column:1; min-width:0; resize:none; background:none;
+  border:0; outline:none; font-size:16px; line-height:1.45; padding:11px 0;
+  max-height:260px;
 }
 .comp-in textarea::placeholder{color:var(--faint);}
+.comp-ctrls{grid-row:1; grid-column:2; display:flex; align-items:center; gap:4px;}
+
+.comp-in.multi{
+  grid-template-columns:1fr; align-items:stretch; row-gap:6px;
+  border-radius:24px; padding:14px 10px 8px 18px;
+}
+.comp-in.multi textarea{grid-row:1; grid-column:1; padding:0 6px 0 0;}
+.comp-in.multi .comp-ctrls{grid-row:2; grid-column:1; justify-content:flex-end;}
 .comp-depth{
   flex:0 0 auto; display:flex; align-items:center; gap:4px; border-radius:999px;
   padding:7px 10px; font-size:13.5px; color:var(--dim); white-space:nowrap;
@@ -2009,8 +2025,7 @@ function initDictation(){
       const box = $('#chatBox');
       if (!box){ stopDictation(); return; }
       box.value = shown;
-      box.style.height = 'auto';
-      box.style.height = Math.min(box.scrollHeight, 184) + 'px';
+      fitComposer();
       return;
     }
 
@@ -2810,6 +2825,7 @@ const depthLabel = d => (DEPTH_MENU.find(r => r[0] === d) || DEPTH_MENU[1])[1];
 function composerHTML(withNote){
   return '<div class="cg-comp"><div class="comp-in">' +
     '<textarea id="chatBox" rows="1" placeholder="Ask Throughline…"></textarea>' +
+    '<span class="comp-ctrls">' +
     '<span class="comp-pick"><button class="comp-depth" id="chatDepth" aria-haspopup="menu" ' +
       'aria-expanded="false" title="How hard it thinks about a reply">' +
       esc(depthLabel(state.prefs.depth)) + CG_ICON.chev + '</button>' +
@@ -2823,12 +2839,45 @@ function composerHTML(withNote){
       ).join('') + '</div></span>' +
     (SR ? '<button class="comp-mic" id="chatMic" aria-label="Dictate">' + CG_ICON.mic + '</button>' : '') +
     '<button class="comp-send" id="chatSend" aria-label="Send">' + CG_ICON.send + '</button>' +
-    '</div>' + (withNote ? '<div class="cg-note">It remembers your journal. Check anything that matters.</div>' : '') + '</div>';
+    '</span></div>' + (withNote ? '<div class="cg-note">It remembers your journal. Check anything that matters.</div>' : '') + '</div>';
+}
+
+const COMPOSER_MAX = 260;
+
+/* Height and row layout are one decision, so they are made in one place:
+   anything that changes the text — typing, dictation, a suggestion, clearing
+   after send — calls this. */
+function fitComposer(){
+  const box = $('#chatBox');
+  if (!box) return;
+  const wrap = box.closest('.comp-in');
+
+  /* Measure first with the controls beside the text, because that narrower
+     width is what decides whether the text has to wrap at all. */
+  if (wrap) wrap.classList.remove('multi');
+  box.style.height = 'auto';
+  const cs    = getComputedStyle(box);
+  const line  = parseFloat(cs.lineHeight) || 23;
+  const pad   = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+  const multi = box.scrollHeight > line + pad + 2;
+
+  /* Then set the height in the layout it will actually be in. Going wide
+     re-wraps the text onto fewer lines, so a height measured before the swap
+     leaves a dead gap underneath. Both happen in one frame, so nothing flickers. */
+  if (wrap) wrap.classList.toggle('multi', multi);
+  box.style.height = 'auto';
+  box.style.height = Math.min(box.scrollHeight, COMPOSER_MAX) + 'px';
 }
 
 function wireComposer(){
   const box = $('#chatBox');
-  autoGrow(box, chatSend);
+  if (box){
+    box.addEventListener('input', fitComposer);
+    box.addEventListener('keydown', ev => {
+      if (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey)){ ev.preventDefault(); chatSend(); }
+    });
+    fitComposer();
+  }
   $('#chatSend').onclick = chatSend;
   wireDepthMenu();
 
@@ -2901,7 +2950,7 @@ function renderChat(){
       ).join('') + '</div></div>';
     wireComposer();
     $$('.cg-sugg button').forEach(b => {
-      b.onclick = () => { const box = $('#chatBox'); box.value = b.dataset.q; chatSend(); };
+      b.onclick = () => { const box = $('#chatBox'); box.value = b.dataset.q; fitComposer(); chatSend(); };
     });
     renderChatHistory();
     return;
@@ -2937,6 +2986,7 @@ function renderChat(){
     save(); renderChat();
     const box = $('#chatBox');
     box.value = prior.content;
+    fitComposer();
     chatSend();
   };
   $$('#chatThread [data-del]').forEach(b => {
@@ -2987,7 +3037,8 @@ async function chatSend(){
   c.messages.push({ role: 'user', content: text, ts: Date.now() });
   if (!c.title) c.title = text.replace(/\s+/g, ' ').slice(0, 48);
   c.updatedAt = Date.now();
-  box.value = ''; box.style.height = 'auto';
+  box.value = '';
+  fitComposer();
   save(); renderChat();
 
   const host = $('#chatThread');
