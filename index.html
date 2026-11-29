@@ -21,7 +21,7 @@
   --fg:#ece7dd; --fg2:#c9c2b5; --dim:#948b7c; --faint:#6b6357;
   --accent:#d9a441; --accent-soft:rgba(217,164,65,.14); --accent-line:rgba(217,164,65,.35);
   --good:#7fa694; --bad:#c9756a; --info:#7f97a6;
-  --ubub:#2f5fa8; --ubub-fg:#eef3fc;            /* the message you sent */
+  --ubub:var(--accent-soft); --ubub-fg:var(--fg); --ubub-line:var(--accent-line);
   --radius:14px; --radius-sm:9px;
   --ui:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;
   --serif:'Newsreader',Georgia,'Iowan Old Style','Times New Roman',serif;
@@ -35,7 +35,7 @@ html[data-theme="light"]{
   --fg:#241f18; --fg2:#443c31; --dim:#7d7263; --faint:#a19685;
   --accent:#9a6b12; --accent-soft:rgba(154,107,18,.10); --accent-line:rgba(154,107,18,.28);
   --good:#4d7a67; --bad:#a8503f; --info:#4a6b7d;
-  --ubub:#1a5fd0; --ubub-fg:#ffffff;
+  --ubub:var(--accent-soft); --ubub-fg:var(--fg); --ubub-line:var(--accent-line);
   --shadow:0 6px 20px rgba(60,45,20,.10);
 }
 *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
@@ -286,8 +286,8 @@ body.chatmode{overflow:hidden;}
 .msg:last-child{margin-bottom:8px;}
 .msg.me{display:flex; justify-content:flex-end;}
 .msg.me .body{
-  background:var(--ubub); color:var(--ubub-fg); border-radius:21px;
-  padding:11px 17px; max-width:76%; white-space:pre-wrap;
+  background:var(--ubub); color:var(--ubub-fg); border:1px solid var(--ubub-line);
+  border-radius:21px; padding:11px 17px; max-width:76%; white-space:pre-wrap;
   font-size:15.5px; line-height:1.55;
 }
 .msg.ai .body{font-size:16px; line-height:1.75; color:var(--fg);}
@@ -318,6 +318,35 @@ body.chatmode{overflow:hidden;}
   padding:7px 10px; font-size:13.5px; color:var(--dim); white-space:nowrap;
 }
 .comp-depth:hover{background:var(--panel2); color:var(--fg2);}
+.comp-mic{
+  flex:0 0 auto; width:38px; height:38px; border-radius:50%;
+  display:grid; place-items:center; color:var(--dim);
+}
+.comp-mic:hover{background:var(--panel2); color:var(--fg2);}
+.comp-mic.live{
+  color:var(--bad); background:color-mix(in srgb, var(--bad) 16%, transparent);
+  animation:micPulse 1.6s ease-in-out infinite;
+}
+@keyframes micPulse{50%{opacity:.55;}}
+@media (prefers-reduced-motion:reduce){ .comp-mic.live{animation:none;} }
+
+.comp-pick{position:relative; flex:0 0 auto; display:flex;}
+.depth-menu{
+  position:absolute; bottom:calc(100% + 10px); right:0; z-index:12; min-width:252px;
+  background:var(--panel); border:1px solid var(--line2); border-radius:14px;
+  box-shadow:var(--shadow); padding:6px; animation:fade .13s ease;
+}
+.depth-menu[hidden]{display:none;}
+.depth-menu button{
+  display:flex; align-items:center; gap:10px; width:100%; text-align:left;
+  padding:9px 10px; border-radius:9px;
+}
+.depth-menu button:hover{background:var(--panel2);}
+.depth-menu .tx{flex:1; min-width:0;}
+.depth-menu .nm{display:block; font-size:14px; color:var(--fg);}
+.depth-menu .ds{display:block; font-size:12px; color:var(--dim); margin-top:2px;}
+.depth-menu .tk{flex:0 0 auto; width:15px; color:var(--accent); display:grid; place-items:center;}
+
 .comp-send{
   flex:0 0 auto; width:38px; height:38px; border-radius:50%;
   background:var(--accent); color:var(--bg); display:grid; place-items:center;
@@ -1951,7 +1980,7 @@ function renderStreakChip(){
 
 /* ---------- dictation ---------- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-let recog = null, listening = false, sessionBase = '';
+let recog = null, listening = false, sessionBase = '', dictTarget = 'editor';
 
 function initDictation(){
   if (!SR){
@@ -1971,13 +2000,26 @@ function initDictation(){
       if (r.isFinal) finalTxt += r[0].transcript;
       else interim += r[0].transcript;
     }
+    if (finalTxt) sessionBase = joinSpoken(sessionBase, finalTxt);
+    const shown = interim ? joinSpoken(sessionBase, interim) : sessionBase;
+
+    // Talking into the chat box writes nothing to a journal entry and sends
+    // nothing — it fills the box exactly as typing would, and you still hit send.
+    if (dictTarget === 'chat'){
+      const box = $('#chatBox');
+      if (!box){ stopDictation(); return; }
+      box.value = shown;
+      box.style.height = 'auto';
+      box.style.height = Math.min(box.scrollHeight, 184) + 'px';
+      return;
+    }
+
     if (finalTxt){
-      sessionBase = joinSpoken(sessionBase, finalTxt);
       const e = ensureEntry();
       e.text = sessionBase;
       touch();
     }
-    $('#editor').value = interim ? joinSpoken(sessionBase, interim) : sessionBase;
+    $('#editor').value = shown;
     updateWordCount();
     $('#editor').scrollTop = $('#editor').scrollHeight;
   };
@@ -1997,24 +2039,45 @@ function joinSpoken(base, add){
   return a + (needsSpace ? ' ' : '') + b;
 }
 
-function startDictation(){
+function startDictation(target){
   if (!recog) return;
-  sessionBase = $('#editor').value;
+  dictTarget = target === 'chat' ? 'chat' : 'editor';
+  const src = dictTarget === 'chat' ? $('#chatBox') : $('#editor');
+  if (!src) return;
+  sessionBase = src.value;
   listening = true;
   try{ recog.start(); }catch(e){}
-  $('#micBtn').classList.add('live');
-  $('#micBtn').textContent = '⏹';
-  $('#micLbl').textContent = 'Listening. Talk as long as you want — tap to stop.';
+  paintMic();
 }
 function stopDictation(){
   listening = false;
   try{ recog && recog.stop(); }catch(e){}
-  $('#micBtn').classList.remove('live');
-  $('#micBtn').textContent = '🎙️';
-  $('#micLbl').textContent = 'Tap to talk. It writes for you — keep going as long as you like.';
-  const e = ensureEntry();
-  e.text = $('#editor').value;
-  touch(); save();
+  // Only the editor commits to an entry. Stopping in chat leaves the words in
+  // the box, still yours to edit or throw away.
+  if (dictTarget === 'editor' && $('#editor')){
+    const e = ensureEntry();
+    e.text = $('#editor').value;
+    touch(); save();
+  }
+  paintMic();
+  dictTarget = 'editor';
+}
+
+/* Both mic buttons read the same state, so whichever one is on screen is right
+   no matter where dictation was started or stopped. */
+function paintMic(){
+  const edOn   = listening && dictTarget === 'editor';
+  const chatOn = listening && dictTarget === 'chat';
+  const b = $('#micBtn'), l = $('#micLbl'), m = $('#chatMic');
+  if (b){ b.classList.toggle('live', edOn); b.textContent = edOn ? '⏹' : '🎙️'; }
+  if (l) l.textContent = edOn
+    ? 'Listening. Talk as long as you want — tap to stop.'
+    : 'Tap to talk. It writes for you — keep going as long as you like.';
+  if (m){
+    m.classList.toggle('live', chatOn);
+    m.innerHTML = chatOn ? CG_ICON.stop : CG_ICON.mic;
+    m.setAttribute('aria-label', chatOn ? 'Stop dictating' : 'Dictate');
+  }
 }
 
 /* ---------- reflection ---------- */
@@ -2728,15 +2791,37 @@ const CG_ICON = {
   trash: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6.5 7l.8 12a1 1 0 0 0 1 1h7.4a1 1 0 0 0 1-1l.8-12"/></svg>',
   spark: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>',
   chev:  '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
+  mic:   '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/></svg>',
+  stop:  '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="6.5" y="6.5" width="11" height="11" rx="2.5" fill="currentColor"/></svg>',
+  tick:  '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>',
 };
+
+/* What the depth setting actually changes for a reply: the effort the model
+   spends and the ceiling it can write to. */
+const DEPTH_MENU = [
+  ['brief',          'Brief',          'Quicker, lighter thinking'],
+  ['conversational', 'Conversational', 'The usual'],
+  ['deep',           'Deep',           'Slower, and thinks harder'],
+];
+const depthLabel = d => (DEPTH_MENU.find(r => r[0] === d) || DEPTH_MENU[1])[1];
 
 /* The box at the bottom — the same one whether a conversation is open or not,
    so it does not move or change shape when the first message is sent. */
 function composerHTML(withNote){
   return '<div class="cg-comp"><div class="comp-in">' +
     '<textarea id="chatBox" rows="1" placeholder="Ask Throughline…"></textarea>' +
-    '<button class="comp-depth" id="chatDepth" title="How long its replies run">' +
-      esc(state.prefs.depth) + CG_ICON.chev + '</button>' +
+    '<span class="comp-pick"><button class="comp-depth" id="chatDepth" aria-haspopup="menu" ' +
+      'aria-expanded="false" title="How hard it thinks about a reply">' +
+      esc(depthLabel(state.prefs.depth)) + CG_ICON.chev + '</button>' +
+      '<div class="depth-menu" id="depthMenu" role="menu" hidden>' +
+      DEPTH_MENU.map(r =>
+        '<button role="menuitemradio" data-d="' + r[0] + '" aria-checked="' +
+        (state.prefs.depth === r[0]) + '">' +
+        '<span class="tx"><span class="nm">' + esc(r[1]) + '</span>' +
+        '<span class="ds">' + esc(r[2]) + '</span></span>' +
+        '<span class="tk">' + (state.prefs.depth === r[0] ? CG_ICON.tick : '') + '</span></button>'
+      ).join('') + '</div></span>' +
+    (SR ? '<button class="comp-mic" id="chatMic" aria-label="Dictate">' + CG_ICON.mic + '</button>' : '') +
     '<button class="comp-send" id="chatSend" aria-label="Send">' + CG_ICON.send + '</button>' +
     '</div>' + (withNote ? '<div class="cg-note">It remembers your journal. Check anything that matters.</div>' : '') + '</div>';
 }
@@ -2745,13 +2830,59 @@ function wireComposer(){
   const box = $('#chatBox');
   autoGrow(box, chatSend);
   $('#chatSend').onclick = chatSend;
-  $('#chatDepth').onclick = () => {
-    const order = ['brief', 'conversational', 'deep'];
-    state.prefs.depth = order[(order.indexOf(state.prefs.depth) + 1) % order.length];
-    save();
-    $('#chatDepth').innerHTML = esc(state.prefs.depth) + CG_ICON.chev;
+  wireDepthMenu();
+
+  const mic = $('#chatMic');
+  if (mic) mic.onclick = () => {
+    if (listening && dictTarget === 'chat') stopDictation();
+    else { if (listening) stopDictation(); startDictation('chat'); }
   };
-  if (box) box.focus();
+  paintMic();
+
+  // Focusing steals the keyboard on a phone mid-sentence; not while talking.
+  if (box && !listening) box.focus();
+}
+
+function closeDepthMenu(){
+  const m = $('#depthMenu'), b = $('#chatDepth');
+  if (m) m.hidden = true;
+  if (b) b.setAttribute('aria-expanded', 'false');
+  document.removeEventListener('click', depthAway, true);
+  document.removeEventListener('keydown', depthKey);
+}
+function depthAway(ev){
+  if (!ev.target.closest || !ev.target.closest('.comp-pick')) closeDepthMenu();
+}
+function depthKey(ev){ if (ev.key === 'Escape') closeDepthMenu(); }
+
+function wireDepthMenu(){
+  const btn = $('#chatDepth'), menu = $('#depthMenu');
+  if (!btn || !menu) return;
+
+  btn.onclick = ev => {
+    ev.stopPropagation();
+    if (!menu.hidden){ closeDepthMenu(); return; }
+    menu.hidden = false;
+    btn.setAttribute('aria-expanded', 'true');
+    document.addEventListener('click', depthAway, true);
+    document.addEventListener('keydown', depthKey);
+  };
+
+  $$('#depthMenu button').forEach(b => {
+    b.onclick = ev => {
+      ev.stopPropagation();
+      state.prefs.depth = b.dataset.d;
+      save();
+      btn.innerHTML = esc(depthLabel(state.prefs.depth)) + CG_ICON.chev;
+      $$('#depthMenu button').forEach(x => {
+        const on = x.dataset.d === state.prefs.depth;
+        x.setAttribute('aria-checked', on);
+        x.querySelector('.tk').innerHTML = on ? CG_ICON.tick : '';
+      });
+      closeDepthMenu();
+      if (typeof renderSettings === 'function' && curView === 'settings') renderSettings();
+    };
+  });
 }
 
 function renderChat(){
@@ -2847,6 +2978,7 @@ function renderChatHistory(){
 async function chatSend(){
   const box = $('#chatBox');
   if (!box) return;
+  if (listening && dictTarget === 'chat') stopDictation();   // land the last words first
   const text = box.value.trim();
   if (!text) return;
   if (!aiReady()){ toast('Add an API key in Settings first', true); return; }
@@ -4461,6 +4593,7 @@ function go(v){
     pruneChats();
   }
   curView = v;
+  if (listening && dictTarget === 'chat') stopDictation();
   document.body.classList.toggle('chatmode', v === 'chat');
   document.body.classList.remove('sb-open');
   $$('.view').forEach(s => s.classList.toggle('active', s.id === 'view-' + v));
@@ -4503,7 +4636,7 @@ function wire(){
     state.entries.push(e); curId = e.id; save(); renderWrite();
     $('#editor').focus();
   };
-  $('#micBtn').onclick = () => { listening ? stopDictation() : startDictation(); };
+  $('#micBtn').onclick = () => { listening ? stopDictation() : startDictation('editor'); };
   $('#promptBtn').onclick = goDeeper;
   $('#reflectBtn').onclick = () => reflect(true);
 
