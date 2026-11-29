@@ -90,6 +90,8 @@ Dictation is one `SpeechRecognition` with two destinations, picked by `dictTarge
 
 The sent-message bubble uses `--ubub` / `--ubub-fg` / `--ubub-line`, which point at the accent tint so it reads as part of the app rather than as a different one.
 
+The composer changes shape with the text. It is a grid: one row while the message fits on a line, and `fitComposer()` adds `multi` the moment it wraps, which drops the controls to a second row and gives the text the full width — otherwise a long message is typed into a narrow column with the buttons holding open an empty gap beside it. Height and row layout are the same decision, so one function makes both, and everything that changes the text calls it. It measures twice on purpose: once at the narrow width, which is what decides whether the text wraps at all, then again in the layout it ends up in, because going wide re-wraps the text onto fewer lines and a height taken before the swap leaves a dead gap underneath. Past `COMPOSER_MAX` (260px) the box stops growing and scrolls.
+
 Reflect used to hold a thread too, which made it a second, worse version of Go
 deeper. It doesn't any more. The reflections and threads you'd already written
 were not thrown away: on first load `migrateReflections()` appends each one to
