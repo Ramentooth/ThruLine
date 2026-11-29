@@ -94,6 +94,8 @@ The composer changes shape with the text. It is a grid: one row while the messag
 
 Enter sends; Shift+Enter breaks the line. This is on in the chat composer and in Go deeper, and deliberately off in the lesson box, which is prose you may want a line break in. `sendOnEnter()` lets three cases through: a touch keyboard, which has no Shift to hold, so Return stays a Return there and the button does the sending; an IME mid-composition, or choosing a candidate with Enter would fire the message instead of accepting the word; and Cmd/Ctrl+Enter, which already worked.
 
+The type scale was measured off chatgpt.com, not recalled: their body and conversation container are 16px/24px, the column is 720px, and the empty-state h1 is 24px/28px at weight 400. Thruline sets Inter, so matching those numbers would not match the look — Inter's x-height measures 3.7% taller and its advance width 5% wider than the system font at the same size, which puts 15.5px Inter within a rounding error of 16px system. So the chat reads at 15.5px/1.55, a 24px line box, which is what the sent bubble already used; the assistant text at 1.75 was the odd one out. If the Inter stack ever changes, these sizes need re-deriving, because they are optical matches rather than copied values.
+
 Reflect used to hold a thread too, which made it a second, worse version of Go
 deeper. It doesn't any more. The reflections and threads you'd already written
 were not thrown away: on first load `migrateReflections()` appends each one to
