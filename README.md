@@ -84,6 +84,8 @@ ever served from this same origin, "Read from this browser" reads its
 | **✦ Go deeper** | the back-and-forth. Opens under the entry and keeps going as long as you like; depth setting controls length and effort. | the day's entry |
 | **Chat** | its own tab, not tied to a day. Knows your profile, lessons, recent entries, and pulls up an older day or an earlier chat when what you say matches one. | `state.chats` |
 
+The Chat tab is laid out like a chat app rather than like the rest of Throughline: it drops the 760px column (`body.chatmode`) and takes the window as a conversation list on the left and the thread on the right, with the composer pinned under it. Below 860px the list becomes a drawer behind the hamburger. The point is familiarity — it is the surface you reach for with the questions you would otherwise take somewhere else, so it should not feel like a form. The one knob in the composer is reply depth (brief / conversational / deep), the same `state.prefs.depth` Settings sets. The sent-message bubble has its own token, `--ubub`, defined per theme.
+
 Reflect used to hold a thread too, which made it a second, worse version of Go
 deeper. It doesn't any more. The reflections and threads you'd already written
 were not thrown away: on first load `migrateReflections()` appends each one to

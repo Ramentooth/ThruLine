@@ -21,11 +21,13 @@
   --fg:#ece7dd; --fg2:#c9c2b5; --dim:#948b7c; --faint:#6b6357;
   --accent:#d9a441; --accent-soft:rgba(217,164,65,.14); --accent-line:rgba(217,164,65,.35);
   --good:#7fa694; --bad:#c9756a; --info:#7f97a6;
+  --ubub:#2f5fa8; --ubub-fg:#eef3fc;            /* the message you sent */
   --radius:14px; --radius-sm:9px;
   --ui:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;
   --serif:'Newsreader',Georgia,'Iowan Old Style','Times New Roman',serif;
   --shadow:0 6px 24px rgba(0,0,0,.35);
   --safe-b:env(safe-area-inset-bottom,0px);
+  --nav-h:calc(62px + var(--safe-b));
 }
 html[data-theme="light"]{
   --bg:#f6f2ea; --bg2:#efe9de; --panel:#fffdf8; --panel2:#f3ede2;
@@ -33,6 +35,7 @@ html[data-theme="light"]{
   --fg:#241f18; --fg2:#443c31; --dim:#7d7263; --faint:#a19685;
   --accent:#9a6b12; --accent-soft:rgba(154,107,18,.10); --accent-line:rgba(154,107,18,.28);
   --good:#4d7a67; --bad:#a8503f; --info:#4a6b7d;
+  --ubub:#1a5fd0; --ubub-fg:#ffffff;
   --shadow:0 6px 20px rgba(60,45,20,.10);
 }
 *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
@@ -235,6 +238,136 @@ html[data-theme="light"] .scale button.on{color:#fff;}
 }
 .ask button{flex:0 0 auto; height:44px;}
 
+/* ============================== CHAT ==============================
+   The chat tab leaves the app's 760px column behind and takes the window:
+   a list of conversations down the left, the thread and the composer on the
+   right. Everything else in Throughline keeps the narrow column. */
+
+body.chatmode #app{max-width:none; padding:0;}
+body.chatmode header.top{display:none;}
+body.chatmode{overflow:hidden;}
+
+.cg{display:grid; grid-template-columns:264px 1fr; height:calc(100dvh - var(--nav-h));}
+.cg-main{display:flex; flex-direction:column; min-height:0; min-width:0;}
+#chatOut{flex:1; display:flex; flex-direction:column; min-height:0;}
+
+/* ---- the conversation list ---- */
+.cg-side{
+  background:var(--bg2); border-right:1px solid var(--line);
+  display:flex; flex-direction:column; min-height:0;
+}
+.sb-top{display:flex; align-items:center; gap:6px; padding:13px 10px 4px;}
+.sb-brand{font-size:16.5px; font-weight:600; letter-spacing:-.01em; padding-left:4px; flex:1;}
+.sb-ico{
+  width:32px; height:32px; border-radius:9px; display:grid; place-items:center;
+  color:var(--dim); flex:0 0 auto;
+}
+.sb-ico:hover{background:var(--panel); color:var(--fg2);}
+.sb-new{
+  display:flex; align-items:center; gap:11px; width:100%; text-align:left;
+  margin:6px 8px 2px; width:calc(100% - 16px); padding:9px 10px; border-radius:10px;
+  font-size:14.5px; color:var(--fg);
+}
+.sb-new:hover{background:var(--panel);}
+.sb-lbl{font-size:12.5px; color:var(--faint); padding:16px 14px 6px;}
+.sb-list{flex:1; min-height:0; overflow-y:auto; padding:0 8px 18px;}
+.sb-row{
+  display:block; width:100%; text-align:left; padding:8px 10px; border-radius:9px;
+  font-size:14px; color:var(--fg2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.sb-row:hover{background:var(--panel);}
+.sb-row.on{background:var(--panel2); color:var(--fg);}
+.sb-empty{font-size:12.5px; color:var(--faint); padding:4px 14px; line-height:1.55;}
+
+/* ---- the thread ---- */
+.cg-scroll{flex:1; min-height:0; overflow-y:auto;}
+.cg-thread{max-width:728px; margin:0 auto; padding:24px 20px 8px;}
+.msg{margin-bottom:26px;}
+.msg:last-child{margin-bottom:8px;}
+.msg.me{display:flex; justify-content:flex-end;}
+.msg.me .body{
+  background:var(--ubub); color:var(--ubub-fg); border-radius:21px;
+  padding:11px 17px; max-width:76%; white-space:pre-wrap;
+  font-size:15.5px; line-height:1.55;
+}
+.msg.ai .body{font-size:16px; line-height:1.75; color:var(--fg);}
+.msg.ai .body p{margin:0 0 16px;}
+.msg.ai .body p:last-child{margin-bottom:0;}
+.msg-acts{display:flex; gap:2px; margin-top:8px;}
+.msg-acts button{
+  width:30px; height:30px; border-radius:8px; color:var(--faint);
+  display:grid; place-items:center;
+}
+.msg-acts button:hover{background:var(--panel); color:var(--fg2);}
+
+/* ---- the composer ---- */
+.cg-comp{padding:6px 20px 16px;}
+.comp-in{
+  max-width:728px; margin:0 auto; display:flex; align-items:flex-end; gap:8px;
+  background:var(--panel); border:1px solid var(--line); border-radius:27px;
+  padding:6px 6px 6px 18px;
+}
+.comp-in:focus-within{border-color:var(--line2);}
+.comp-in textarea{
+  flex:1; min-width:0; resize:none; background:none; border:0; outline:none;
+  font-size:16px; line-height:1.45; padding:11px 0; max-height:184px;
+}
+.comp-in textarea::placeholder{color:var(--faint);}
+.comp-depth{
+  flex:0 0 auto; display:flex; align-items:center; gap:4px; border-radius:999px;
+  padding:7px 10px; font-size:13.5px; color:var(--dim); white-space:nowrap;
+}
+.comp-depth:hover{background:var(--panel2); color:var(--fg2);}
+.comp-send{
+  flex:0 0 auto; width:38px; height:38px; border-radius:50%;
+  background:var(--accent); color:var(--bg); display:grid; place-items:center;
+}
+.comp-send:disabled{opacity:.3;}
+.cg-note{text-align:center; font-size:11.5px; color:var(--faint); padding:9px 0 0;}
+
+/* ---- nothing open yet ---- */
+.cg-empty{
+  flex:1; min-height:0; overflow-y:auto; display:flex; flex-direction:column;
+  justify-content:center; padding:20px 0 28px;
+}
+.cg-empty h1{
+  font-size:33px; font-weight:400; letter-spacing:-.025em;
+  text-align:center; margin:0 0 24px; padding:0 20px;
+}
+.cg-sugg{max-width:728px; margin:14px auto 0; width:100%; padding:0 20px;}
+.cg-sugg button{
+  display:flex; align-items:center; gap:13px; width:100%; text-align:left;
+  padding:12px 14px; border-radius:12px; color:var(--fg2); font-size:15px; line-height:1.4;
+}
+.cg-sugg button:hover{background:var(--panel);}
+.cg-sugg .gl{flex:0 0 auto; color:var(--accent); display:grid; place-items:center;}
+
+/* ---- phone: the list slides over ---- */
+.cg-bar{display:none; align-items:center; gap:10px; padding:9px 12px; border-bottom:1px solid var(--line);}
+.cg-bar .t{font-size:15.5px; font-weight:600; letter-spacing:-.01em;}
+.cg-scrim{display:none;}
+@media (max-width:860px){
+  .cg{grid-template-columns:1fr;}
+  .cg-bar{display:flex;}
+  .cg-side{
+    position:fixed; top:0; bottom:0; left:0; width:278px; z-index:46;
+    transform:translateX(-100%); transition:transform .22s ease; border-right:1px solid var(--line);
+  }
+  body.sb-open .cg-side{transform:none;}
+  .cg-scrim{
+    display:block; position:fixed; inset:0; z-index:45; background:rgba(0,0,0,.5);
+    opacity:0; pointer-events:none; transition:opacity .2s ease;
+  }
+  body.sb-open .cg-scrim{opacity:1; pointer-events:auto;}
+  .cg-thread{padding:18px 14px 8px;}
+  .cg-comp{padding:6px 12px 8px;}
+  .msg.me .body{max-width:86%;}
+  .cg-empty h1{font-size:27px;}
+}
+@media (prefers-reduced-motion:reduce){
+  .cg-side, .cg-scrim{transition:none;}
+}
+
 /* ============================== ENTRIES ============================== */
 .heat{display:grid; grid-auto-flow:column; grid-template-rows:repeat(7,1fr); gap:3px; overflow-x:auto; padding:2px 0 6px;}
 .heat i{width:11px; height:11px; border-radius:2.5px; background:var(--bg2); display:block; cursor:pointer;}
@@ -363,19 +496,6 @@ details.disc p{font-size:12.5px; color:var(--dim); line-height:1.55; margin:9px 
 #dayTitle:hover{color:var(--accent);}
 
 /* ============================== CHAT ============================== */
-.chat-head{display:flex; align-items:flex-end; gap:10px; margin-bottom:14px;}
-.chat-head .d{font-size:20px; font-weight:600; letter-spacing:-.02em;}
-.chat-head .sub{font-size:12.5px; color:var(--dim);}
-.chat-row{
-  display:block; width:100%; text-align:left; padding:12px 14px;
-  border-bottom:1px solid var(--line); background:transparent;
-}
-.chat-row:last-child{border-bottom:none;}
-.chat-row:hover{background:var(--panel2);}
-.chat-row.on{background:var(--accent-soft);}
-.chat-row .t{font-size:14px; color:var(--fg); font-weight:500;}
-.chat-row .s{font-size:12px; color:var(--faint); margin-top:3px;}
-#chatThread .bub:last-child{margin-bottom:0;}
 
 /* ============================== FOCUS MODE ==============================
    Start typing and the app gets out of the way — the chrome fades, the sheet
@@ -543,16 +663,32 @@ body.zen .zen-exit:hover{opacity:1;}
 
 <!-- ============================== CHAT ============================== -->
 <section class="view" id="view-chat">
-  <div class="chat-head">
-    <div>
-      <div class="d">Chat</div>
-      <div class="sub">Not about one day — it remembers the whole journal</div>
+  <div class="cg">
+    <aside class="cg-side" id="cgSide">
+      <div class="sb-top">
+        <span class="sb-brand">Throughline</span>
+        <button class="sb-ico" id="chatNewTop" aria-label="New chat">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/><path d="M18.4 2.6a2 2 0 0 1 2.9 2.9L12 14.8l-3.8.9.9-3.8 9.3-9.3z"/></svg>
+        </button>
+      </div>
+      <button class="sb-new" id="chatNew">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/><path d="M18.4 2.6a2 2 0 0 1 2.9 2.9L12 14.8l-3.8.9.9-3.8 9.3-9.3z"/></svg>
+        New chat
+      </button>
+      <div class="sb-lbl">Recents</div>
+      <div class="sb-list" id="chatHistory"></div>
+    </aside>
+    <div class="cg-scrim" id="cgScrim"></div>
+    <div class="cg-main">
+      <div class="cg-bar">
+        <button class="sb-ico" id="cgMenu" aria-label="Conversations">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+        <span class="t">Chat</span>
+      </div>
+      <div id="chatOut"></div>
     </div>
-    <div class="spacer"></div>
-    <button class="btn sm" id="chatNew">+ New chat</button>
   </div>
-  <div id="chatOut"></div>
-  <div id="chatHistory"></div>
 </section>
 
 <!-- ============================== SETTINGS ============================== -->
@@ -2585,58 +2721,126 @@ function chatContextMessage(chat){
       hab.completed.map(c => c.name).join(', ') + '.\n\n' : '');
 }
 
+const CG_ICON = {
+  send:  '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',
+  copy:  '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>',
+  redo:  '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1"/><path d="M20.5 4.5V10H15"/></svg>',
+  trash: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6.5 7l.8 12a1 1 0 0 0 1 1h7.4a1 1 0 0 0 1-1l.8-12"/></svg>',
+  spark: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>',
+  chev:  '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
+};
+
+/* The box at the bottom — the same one whether a conversation is open or not,
+   so it does not move or change shape when the first message is sent. */
+function composerHTML(withNote){
+  return '<div class="cg-comp"><div class="comp-in">' +
+    '<textarea id="chatBox" rows="1" placeholder="Ask Throughline…"></textarea>' +
+    '<button class="comp-depth" id="chatDepth" title="How long its replies run">' +
+      esc(state.prefs.depth) + CG_ICON.chev + '</button>' +
+    '<button class="comp-send" id="chatSend" aria-label="Send">' + CG_ICON.send + '</button>' +
+    '</div>' + (withNote ? '<div class="cg-note">It remembers your journal. Check anything that matters.</div>' : '') + '</div>';
+}
+
+function wireComposer(){
+  const box = $('#chatBox');
+  autoGrow(box, chatSend);
+  $('#chatSend').onclick = chatSend;
+  $('#chatDepth').onclick = () => {
+    const order = ['brief', 'conversational', 'deep'];
+    state.prefs.depth = order[(order.indexOf(state.prefs.depth) + 1) % order.length];
+    save();
+    $('#chatDepth').innerHTML = esc(state.prefs.depth) + CG_ICON.chev;
+  };
+  if (box) box.focus();
+}
+
 function renderChat(){
   const host = $('#chatOut');
   const c = currentChat();
 
-  if (!c){
-    host.innerHTML = '<div class="card"><p class="hint" style="margin:0">Nothing open yet. A chat here is not ' +
-      'tied to a day: it knows your profile, your lessons and your recent entries, and it pulls up an older ' +
-      'day or an earlier chat when what you say matches one. What you say here is remembered the same way.</p>' +
-      '<div class="btn-row" style="margin-top:14px"><button class="btn primary" id="chatStart">✦ Start a chat</button></div></div>';
-    $('#chatStart').onclick = newChat;
+  if (!c || !c.messages.length){
+    const suggest = [
+      'What have I been circling lately?',
+      'Read the last two weeks back to me.',
+    ];
+    host.innerHTML = '<div class="cg-empty"><h1>Where should we begin?</h1>' +
+      composerHTML(false) +
+      '<div class="cg-sugg">' + suggest.map(t =>
+        '<button data-q="' + esc(t) + '"><span class="gl">' + CG_ICON.spark + '</span>' + esc(t) + '</button>'
+      ).join('') + '</div></div>';
+    wireComposer();
+    $$('.cg-sugg button').forEach(b => {
+      b.onclick = () => { const box = $('#chatBox'); box.value = b.dataset.q; chatSend(); };
+    });
     renderChatHistory();
     return;
   }
 
-  let html = '<div class="card ai-panel"><h3>✦ ' + esc(chatTitle(c)) + '</h3><div id="chatThread">';
-  c.messages.forEach(m => {
-    html += m.role === 'user'
-      ? '<div class="bub me">' + esc(m.content) + '</div>'
-      : '<div class="bub ai">' + mdToHtml(m.content) + '</div>';
-  });
-  if (!c.messages.length) html += '<p class="hint" style="margin:0">Say anything. The whole journal is behind it.</p>';
-  html += '</div><div class="ask">' +
-    '<textarea id="chatBox" rows="1" placeholder="Say something\u2026"></textarea>' +
-    '<button class="btn primary" id="chatSend">Send</button></div>' +
-    '<div class="editor-meta" style="margin-top:14px"><span>' +
-    (c.messages.length ? c.messages.length + ' messages \u00b7 kept as memory' : 'nothing said yet') +
-    '</span><span class="spacer"></span>' +
-    '<button class="btn sm ghost" id="chatDel">Delete</button></div></div>';
-  host.innerHTML = html;
+  host.innerHTML = '<div class="cg-scroll" id="chatScroll"><div class="cg-thread" id="chatThread">' +
+    c.messages.map((m, i) => m.role === 'user'
+      ? '<div class="msg me"><div class="body">' + esc(m.content) + '</div></div>'
+      : '<div class="msg ai"><div class="body">' + mdToHtml(m.content) + '</div>' +
+        '<div class="msg-acts">' +
+          '<button data-copy="' + i + '" title="Copy">' + CG_ICON.copy + '</button>' +
+          (i === c.messages.length - 1 ? '<button data-redo="1" title="Try that again">' + CG_ICON.redo + '</button>' : '') +
+          '<button data-del="1" title="Delete this conversation">' + CG_ICON.trash + '</button>' +
+        '</div></div>').join('') +
+    '</div></div>' + composerHTML(true);
 
-  autoGrow($('#chatBox'), chatSend);
-  $('#chatSend').onclick = chatSend;
-  $('#chatDel').onclick = () => {
-    if (!confirm('Delete this conversation? It stops being part of memory.')) return;
-    state.chats = state.chats.filter(x => x.id !== curChatId);
-    curChatId = (state.chats[0] || {}).id || null;
+  wireComposer();
+
+  $$('#chatThread [data-copy]').forEach(b => {
+    b.onclick = () => {
+      const m = c.messages[+b.dataset.copy];
+      navigator.clipboard.writeText(m ? m.content : '').then(() => toast('Copied'), () => toast('Could not copy', true));
+    };
+  });
+  const redo = $('#chatThread [data-redo]');
+  if (redo) redo.onclick = () => {
+    const last = c.messages[c.messages.length - 1];
+    if (!last || last.role !== 'assistant') return;
+    c.messages.pop();
+    const prior = c.messages[c.messages.length - 1];
+    if (!prior || prior.role !== 'user') return;
+    c.messages.pop();
     save(); renderChat();
+    const box = $('#chatBox');
+    box.value = prior.content;
+    chatSend();
   };
+  $$('#chatThread [data-del]').forEach(b => {
+    b.onclick = () => {
+      if (!confirm('Delete this conversation? It stops being part of memory.')) return;
+      state.chats = state.chats.filter(x => x.id !== curChatId);
+      curChatId = null;
+      save(); renderChat();
+    };
+  });
+
   renderChatHistory();
+  const sc = $('#chatScroll');
+  if (sc) sc.scrollTop = sc.scrollHeight;
 }
 
 function renderChatHistory(){
   const host = $('#chatHistory');
-  const list = (state.chats || []).filter(c => (c.messages || []).length);
-  if (!list.length){ host.innerHTML = ''; return; }
-  host.innerHTML = '<h2 class="sec">Earlier chats</h2><div class="card flush">' +
-    list.map(c => '<button class="chat-row' + (c.id === curChatId ? ' on' : '') + '" data-c="' + c.id + '">' +
-      '<div class="t">' + esc(chatTitle(c)) + '</div>' +
-      '<div class="s">' + new Date(c.createdAt).toLocaleDateString() + ' \u00b7 ' + c.messages.length + ' messages</div>' +
-      '</button>').join('') + '</div>';
-  $$('#chatHistory .chat-row').forEach(b => {
-    b.onclick = () => { curChatId = b.dataset.c; renderChat(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  if (!host) return;
+  const list = (state.chats || []).filter(c => (c.messages || []).length)
+    .slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  if (!list.length){
+    host.innerHTML = '<p class="sb-empty">Nothing here yet. A chat is not tied to a day — it knows ' +
+      'your profile, your lessons and your recent entries.</p>';
+    return;
+  }
+  host.innerHTML = list.map(c =>
+    '<button class="sb-row' + (c.id === curChatId ? ' on' : '') + '" data-c="' + c.id + '">' +
+      esc(chatTitle(c)) + '</button>').join('');
+  $$('#chatHistory .sb-row').forEach(b => {
+    b.onclick = () => {
+      curChatId = b.dataset.c;
+      document.body.classList.remove('sb-open');
+      renderChat();
+    };
   });
 }
 
@@ -2655,11 +2859,15 @@ async function chatSend(){
   save(); renderChat();
 
   const host = $('#chatThread');
+  const wrap = document.createElement('div');
+  wrap.className = 'msg ai';
   const bub = document.createElement('div');
-  bub.className = 'bub ai';
+  bub.className = 'body';
   bub.innerHTML = '<span class="spin"></span>';
-  if (host) host.appendChild(bub);
-  bub.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  wrap.appendChild(bub);
+  if (host) host.appendChild(wrap);
+  const sc = $('#chatScroll');
+  if (sc) sc.scrollTop = sc.scrollHeight;
 
   try{
     const reply = await streamAI({
@@ -2667,7 +2875,11 @@ async function chatSend(){
       messages: c.messages.map(m => ({ role: m.role, content: m.content })),
       maxTokens: depthCfg().max,
       effort: depthCfg().effort,
-      onDelta: partial => { bub.innerHTML = mdToHtml(partial) + '<span class="caret"></span>'; },
+      onDelta: partial => {
+        bub.innerHTML = mdToHtml(partial) + '<span class="caret"></span>';
+        const sv = $('#chatScroll');
+        if (sv && sv.scrollHeight - sv.scrollTop - sv.clientHeight < 140) sv.scrollTop = sv.scrollHeight;
+      },
     });
     if (!reply || !reply.trim()) throw new Error('Empty reply \u2014 try again.');
     c.messages.push({ role: 'assistant', content: reply, ts: Date.now() });
@@ -4249,6 +4461,8 @@ function go(v){
     pruneChats();
   }
   curView = v;
+  document.body.classList.toggle('chatmode', v === 'chat');
+  document.body.classList.remove('sb-open');
   $$('.view').forEach(s => s.classList.toggle('active', s.id === 'view-' + v));
   $$('nav.tabs button').forEach(b => b.classList.toggle('active', b.dataset.v === v));
   if (v === 'chat')     renderChat();
@@ -4294,6 +4508,9 @@ function wire(){
   $('#reflectBtn').onclick = () => reflect(true);
 
   $('#chatNew').onclick = newChat;
+  $('#chatNewTop').onclick = () => { document.body.classList.remove('sb-open'); newChat(); };
+  $('#cgMenu').onclick = () => document.body.classList.toggle('sb-open');
+  $('#cgScrim').onclick = () => document.body.classList.remove('sb-open');
 
   $('#dayTitle').onclick = openCal;
   $('#calClose').onclick = closeCal;
