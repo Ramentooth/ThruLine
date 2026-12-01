@@ -408,6 +408,136 @@ body.chatmode{overflow:hidden;}
   .cg-comp{padding:6px 12px 8px;}
   .msg.me .body{max-width:86%;}
 }
+/* ============================== iPHONE ==============================
+   `body.phone` comes from one matchMedia in JS, so CSS and JS can never
+   disagree about what counts as a phone: narrow *and* a coarse pointer,
+   which a narrow desktop window is not. On a phone the Chat tab is laid
+   out the way the ChatGPT iOS app is, because that is the app these
+   questions are moving over from.
+
+   --appvh is the visual viewport height, not 100dvh. When the iOS
+   keyboard opens, dvh does not reliably shrink but visualViewport does,
+   and without it the composer ends up underneath the keyboard. */
+
+/* iOS Safari zooms the page in when you focus a field smaller than 16px,
+   and never zooms back out. Every field you can type in gets a 16px
+   floor; the journal editor is already larger and is left alone. */
+body.phone #chatBox, body.phone #museBox, body.phone #lessonBox,
+body.phone input[type="text"], body.phone input[type="password"],
+body.phone input[type="number"], body.phone select, body.phone textarea{
+  font-size:16px;
+}
+body.phone{-webkit-text-size-adjust:100%;}
+body.phone button{-webkit-tap-highlight-color:transparent;}
+
+/* Thumbs, not cursors. The day arrows and the small buttons were 32px,
+   which is fine to click and fiddly to tap; Apple's own floor is 44pt.
+   Only the padding grows, so nothing reflows on the desktop. */
+body.phone .navbtn{width:42px; height:42px; border-radius:12px; font-size:17px;}
+body.phone .btn.sm{padding:11px 14px; font-size:14px; border-radius:11px;}
+body.phone .scale button{min-height:42px;}
+body.phone .btn{min-height:44px;}
+body.phone .zen-exit{min-height:44px; padding:10px 20px;}
+
+/* ---- the shell: pinned, and measured against the keyboard ---- */
+body.phone.chatmode #app{position:fixed; inset:0; overflow:hidden;}
+body.phone.chatmode nav.tabs{display:none;}   /* ChatGPT has none; the drawer navigates */
+body.phone .cg{height:var(--appvh, 100dvh);}
+
+/* ---- top bar: two round buttons with the title centred between ---- */
+body.phone .cg-bar{
+  display:flex; align-items:center; gap:10px; border-bottom:0;
+  padding:calc(7px + env(safe-area-inset-top,0px)) 11px 7px;
+}
+body.phone .cg-bar .t{
+  flex:1; text-align:center; font-size:17px; font-weight:600; letter-spacing:-.01em;
+}
+body.phone .cg-bar .sb-ico{
+  width:42px; height:42px; border-radius:50%;
+  background:var(--panel); color:var(--fg); flex:0 0 auto;
+}
+body.phone .cg-bar .sb-ico:active{background:var(--panel2);}
+
+/* ---- empty state: no heading, prompts sit just above the composer ---- */
+body.phone .cg-empty{justify-content:flex-end; padding:0 0 2px;}
+body.phone .cg-empty h1{display:none;}
+body.phone .cg-empty .cg-sugg{order:1;}
+body.phone .cg-empty .cg-comp{order:2;}
+body.phone .cg-sugg{margin:0 0 10px; padding:0 20px; max-width:none;}
+body.phone .cg-sugg button{
+  padding:13px 2px; gap:18px; border-radius:10px;
+  font-size:17px; line-height:1.3; color:var(--fg);
+}
+body.phone .cg-sugg button:active{background:var(--panel);}
+body.phone .cg-sugg .gl{color:var(--fg2);}
+body.phone .cg-sugg .gl svg{width:22px; height:22px;}
+
+/* ---- composer: always two rows, the way the iOS app draws it ---- */
+body.phone .cg-comp{padding:4px 11px calc(8px + env(safe-area-inset-bottom,0px));}
+body.phone .cg-note{display:none;}
+body.phone .comp-in,
+body.phone .comp-in.multi{
+  grid-template-columns:1fr; align-items:stretch; row-gap:11px;
+  border-radius:25px; padding:15px 11px 11px 19px; max-width:none;
+}
+body.phone .comp-in textarea,
+body.phone .comp-in.multi textarea{
+  grid-row:1; grid-column:1; padding:0 2px 0 0; max-height:168px;
+}
+body.phone .comp-ctrls,
+body.phone .comp-in.multi .comp-ctrls{
+  grid-row:2; grid-column:1; justify-content:flex-end; gap:6px;
+}
+body.phone .comp-pick{margin-right:auto;}            /* depth left, mic + send right */
+body.phone .comp-depth{font-size:15px; padding:8px 11px; border-radius:16px; background:var(--panel2);}
+body.phone .comp-mic{width:38px; height:38px;}
+body.phone .comp-send{width:38px; height:38px;}
+body.phone .depth-menu{bottom:auto; top:calc(100% + 7px);}
+
+/* ---- thread ---- */
+body.phone .cg-thread{padding:14px 16px 6px;}
+body.phone .msg{margin-bottom:22px;}
+body.phone .msg.me .body{max-width:88%;}
+
+/* ---- the drawer ---- */
+body.phone .cg-side{
+  width:min(84vw, 340px); background:var(--bg); border-right:0;
+  padding-top:env(safe-area-inset-top,0px);
+}
+body.phone .sb-top{padding:12px 16px 6px;}
+body.phone .sb-brand{font-size:27px; font-weight:700; letter-spacing:-.02em;}
+body.phone .sb-top .sb-ico{width:40px; height:40px; border-radius:50%; background:var(--panel); color:var(--fg);}
+body.phone .sb-new{display:none;}                    /* the pill at the foot does this */
+body.phone .sb-nav{display:block;}
+body.phone .sb-lbl{font-size:16px; font-weight:700; color:var(--fg); padding:20px 18px 6px;}
+body.phone .sb-row{font-size:16.5px; padding:11px 14px; margin:0 8px; border-radius:11px;}
+body.phone .sb-list{padding:0 0 10px;}
+body.phone .sb-foot{display:flex;}
+
+.sb-nav{display:none; padding:4px 8px 0;}
+.sb-nav button{
+  display:flex; align-items:center; gap:16px; width:100%; text-align:left;
+  padding:11px 10px; border-radius:11px; font-size:16.5px; color:var(--fg);
+}
+.sb-nav button:active{background:var(--panel);}
+.sb-nav button.on{color:var(--accent);}
+.sb-nav .ic{flex:0 0 auto; width:24px; display:grid; place-items:center; color:var(--fg2);}
+.sb-nav button.on .ic{color:var(--accent);}
+.sb-foot{
+  display:none; align-items:center; gap:10px; flex:0 0 auto;
+  border-top:1px solid var(--line); padding:12px 14px calc(12px + env(safe-area-inset-bottom,0px));
+}
+.sb-pill{
+  flex:1; display:flex; align-items:center; justify-content:center; gap:9px;
+  padding:13px 16px; border-radius:24px; font-size:16px; font-weight:600;
+  background:var(--accent); color:#1a1509;
+}
+.sb-pill:active{filter:brightness(.93);}
+.sb-av{
+  flex:0 0 auto; width:44px; height:44px; border-radius:50%;
+  background:var(--panel); color:var(--fg2); display:grid; place-items:center;
+}
+
 @media (prefers-reduced-motion:reduce){
   .cg-side, .cg-scrim{transition:none;}
 }
@@ -719,8 +849,18 @@ body.zen .zen-exit:hover{opacity:1;}
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/><path d="M18.4 2.6a2 2 0 0 1 2.9 2.9L12 14.8l-3.8.9.9-3.8 9.3-9.3z"/></svg>
         New chat
       </button>
+      <nav class="sb-nav" id="sbNav"></nav>
       <div class="sb-lbl">Recents</div>
       <div class="sb-list" id="chatHistory"></div>
+      <div class="sb-foot">
+        <button class="sb-pill" id="sbNewChat">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/><path d="M18.4 2.6a2 2 0 0 1 2.9 2.9L12 14.8l-3.8.9.9-3.8 9.3-9.3z"/></svg>
+          New chat
+        </button>
+        <button class="sb-av" id="sbSettings" aria-label="Settings">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 9 19.4a1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 4.6 9a1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>
+        </button>
+      </div>
     </aside>
     <div class="cg-scrim" id="cgScrim"></div>
     <div class="cg-main">
@@ -729,6 +869,9 @@ body.zen .zen-exit:hover{opacity:1;}
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
         </button>
         <span class="t">Chat</span>
+        <button class="sb-ico" id="cgNewTop" aria-label="New chat">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/><path d="M18.4 2.6a2 2 0 0 1 2.9 2.9L12 14.8l-3.8.9.9-3.8 9.3-9.3z"/></svg>
+        </button>
       </div>
       <div id="chatOut"></div>
     </div>
@@ -2768,6 +2911,67 @@ async function goDeeper(){
   }
 }
 
+/* ============================== PHONE ==============================
+   One source of truth for "is this a phone", shared by the CSS and the
+   code: narrow AND a coarse pointer. A narrow desktop window is not a
+   phone and should not get the touch layout, and sniffing the user agent
+   would be wrong on an iPad and wrong again next year. */
+/* Either dimension, because a rotated iPhone is 812 wide and 375 tall and
+   is still a phone. An iPad is over 560 both ways, so it keeps the desktop
+   layout; a desktop fails the coarse-pointer test whatever its size. Media
+   queries read the layout viewport, which the iOS keyboard does not shrink,
+   so this cannot flap while typing. */
+const PHONE_MQ = window.matchMedia(
+  '(pointer:coarse) and ((max-width:560px) or (max-height:560px))');
+function isPhone(){ return PHONE_MQ.matches; }
+
+/* The iOS keyboard is the whole reason this exists. When it opens, dvh
+   does not reliably shrink in Safari but visualViewport does, so the
+   chat shell is measured against that instead and the composer stays
+   sitting on top of the keyboard rather than underneath it. Safari also
+   scrolls the page up behind the keyboard, which a fixed shell must
+   undo, or the top bar walks off the screen. */
+function syncViewport(){
+  const vv = window.visualViewport;
+  const h  = vv ? vv.height : window.innerHeight;
+  document.documentElement.style.setProperty('--appvh', Math.round(h) + 'px');
+  if (vv && document.body.classList.contains('chatmode') && isPhone() &&
+      (vv.offsetTop > 0 || window.scrollY > 0)) window.scrollTo(0, 0);
+}
+
+function syncPhone(){
+  document.body.classList.toggle('phone', isPhone());
+  syncViewport();
+}
+
+const PH_ICON = {
+  pen:  '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
+  book: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
+  loop: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>',
+  gem:  '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 2 9l10 13L22 9z"/><path d="M2 9h20"/></svg>',
+  cog:  '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 9 19.4a1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 4.6 9a1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>',
+};
+
+/* The drawer carries navigation on a phone, because the tab bar is hidden
+   in chat the way the iOS app hides it. Built from one list so the tab bar
+   and the drawer cannot drift apart. */
+const SB_NAV = [
+  ['write',    'Write',    PH_ICON.pen],
+  ['entries',  'Entries',  PH_ICON.book],
+  ['patterns', 'Patterns', PH_ICON.gem],
+  ['settings', 'Settings', PH_ICON.cog],
+];
+function renderSbNav(){
+  const host = $('#sbNav');
+  if (!host) return;
+  host.innerHTML = SB_NAV.map(r =>
+    '<button data-v="' + r[0] + '"' + (curView === r[0] ? ' class="on"' : '') + '>' +
+    '<span class="ic">' + r[2] + '</span>' + esc(r[1]) + '</button>').join('');
+  $$('#sbNav button').forEach(b => {
+    b.onclick = () => { document.body.classList.remove('sb-open'); go(b.dataset.v); };
+  });
+}
+
 /* ============================== CHAT ==============================
    A conversation that is not about any one day. It gets the same memory a
    reflection does — the profile, the lessons, the last two weeks, plus any
@@ -2902,7 +3106,9 @@ function fitComposer(){
   /* Then set the height in the layout it will actually be in. Going wide
      re-wraps the text onto fewer lines, so a height measured before the swap
      leaves a dead gap underneath. Both happen in one frame, so nothing flickers. */
-  if (wrap) wrap.classList.toggle('multi', multi);
+  /* On a phone the two-row layout is the resting state, not something the
+     text earns, so `multi` stays off and the phone rules do the layout. */
+  if (wrap) wrap.classList.toggle('multi', multi && !isPhone());
   box.style.height = 'auto';
   box.style.height = Math.min(box.scrollHeight, COMPOSER_MAX) + 'px';
 }
@@ -2976,13 +3182,14 @@ function renderChat(){
 
   if (!c || !c.messages.length){
     const suggest = [
-      'What have I been circling lately?',
-      'Read the last two weeks back to me.',
+      [PH_ICON.loop, 'What have I been circling lately?'],
+      [PH_ICON.book, 'Read the last two weeks back to me.'],
+      [PH_ICON.pen,  'What should I write about today?'],
     ];
     host.innerHTML = '<div class="cg-empty"><h1>Where should we begin?</h1>' +
       composerHTML(false) +
-      '<div class="cg-sugg">' + suggest.map(t =>
-        '<button data-q="' + esc(t) + '"><span class="gl">' + CG_ICON.spark + '</span>' + esc(t) + '</button>'
+      '<div class="cg-sugg">' + suggest.map(r =>
+        '<button data-q="' + esc(r[1]) + '"><span class="gl">' + r[0] + '</span>' + esc(r[1]) + '</button>'
       ).join('') + '</div></div>';
     wireComposer();
     $$('.cg-sugg button').forEach(b => {
@@ -4665,7 +4872,7 @@ function wireZen(){
 
   $('#zenExit').onclick = exitZen;
   $('#editor').addEventListener('blur', exitZen);
-  window.addEventListener('resize', () => { growEditor(); if (zenOn) sizeZenPad(); });
+  window.addEventListener('resize', () => { growEditor(); if (zenOn) sizeZenPad(); syncViewport(); });
 }
 
 /* ============================== ROUTING & INIT ============================== */
@@ -4685,6 +4892,7 @@ function go(v){
   document.body.classList.remove('sb-open');
   $$('.view').forEach(s => s.classList.toggle('active', s.id === 'view-' + v));
   $$('nav.tabs button').forEach(b => b.classList.toggle('active', b.dataset.v === v));
+  renderSbNav();
   if (v === 'chat')     renderChat();
   if (v === 'entries')  renderEntries();
   if (v === 'patterns'){ hcAutoSync(); renderPatterns(); }
@@ -4730,6 +4938,18 @@ function wire(){
   $('#chatNew').onclick = newChat;
   $('#chatNewTop').onclick = () => { document.body.classList.remove('sb-open'); newChat(); };
   $('#cgMenu').onclick = () => document.body.classList.toggle('sb-open');
+  $('#cgNewTop').onclick   = () => { document.body.classList.remove('sb-open'); newChat(); };
+  $('#sbNewChat').onclick  = () => { document.body.classList.remove('sb-open'); newChat(); };
+  $('#sbSettings').onclick = () => { document.body.classList.remove('sb-open'); go('settings'); };
+
+  syncPhone();
+  renderSbNav();
+  PHONE_MQ.addEventListener('change', syncPhone);
+  if (window.visualViewport){
+    window.visualViewport.addEventListener('resize', syncViewport);
+    window.visualViewport.addEventListener('scroll', syncViewport);
+  }
+  window.addEventListener('orientationchange', () => setTimeout(syncPhone, 120));
   $('#cgScrim').onclick = () => document.body.classList.remove('sb-open');
 
   $('#dayTitle').onclick = openCal;
