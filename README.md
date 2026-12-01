@@ -96,6 +96,16 @@ Enter sends; Shift+Enter breaks the line. This is on in the chat composer and in
 
 The type scale was measured off chatgpt.com, not recalled: their body and conversation container are 16px/24px, the column is 720px, and the empty-state h1 is 24px/28px at weight 400. Thruline sets Inter, so matching those numbers would not match the look — Inter's x-height measures 3.7% taller and its advance width 5% wider than the system font at the same size, which puts 15.5px Inter within a rounding error of 16px system. So the chat reads at 15.5px/1.55, a 24px line box, which is what the sent bubble already used; the assistant text at 1.75 was the odd one out. If the Inter stack ever changes, these sizes need re-deriving, because they are optical matches rather than copied values.
 
+## On a phone
+
+`body.phone` is set from one matchMedia, so the CSS and the code cannot disagree about what a phone is: a coarse pointer **and** a small dimension, either one — a rotated iPhone is 812 wide and 375 tall and is still a phone, an iPad clears 560 both ways and keeps the desktop layout, and a desktop fails the pointer test at any size. Media queries read the layout viewport, which the iOS keyboard does not shrink, so it cannot flap while you type.
+
+**The keyboard is the load-bearing part.** `100dvh` does not reliably shrink when the iOS keyboard opens but `visualViewport` does, so `syncViewport()` publishes its height as `--appvh` and the chat shell is measured against that. Safari also scrolls the page up behind the keyboard, which a fixed shell has to undo or the top bar walks off screen.
+
+**Every field you can type in has a 16px floor.** iOS Safari zooms the page in on any field smaller than that and never zooms back out, so the 15.5px chat box would have zoomed on every tap. The journal editor is already larger and is left alone.
+
+Chat on a phone follows the iOS ChatGPT layout: a round hamburger, a centred title and a round compose button; no tab bar, because that app has none and the drawer navigates instead (`#sbNav`, built from the same `SB_NAV` list the tab bar uses); no heading, with the prompts sitting just above the composer; and the composer rests in its two-row shape rather than earning it, so `multi` stays off there.
+
 Reflect used to hold a thread too, which made it a second, worse version of Go
 deeper. It doesn't any more. The reflections and threads you'd already written
 were not thrown away: on first load `migrateReflections()` appends each one to
