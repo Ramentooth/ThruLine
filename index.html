@@ -1155,7 +1155,11 @@ function bytesOf(str){
   try{ return new Blob([str]).size; }catch(err){ return str.length; }
 }
 function kb(bytes){
-  return bytes > 999000 ? (bytes / 1048576).toFixed(2) + ' MB' : Math.round(bytes / 1024) + ' KB';
+  if (bytes > 999000) return (bytes / 1048576).toFixed(2) + ' MB';
+  // A short conversation really is under half a kilobyte; rounding it to
+  // "0 KB" reads like the sync did nothing.
+  if (bytes < 1024) return Math.max(1, bytes) + ' B';
+  return Math.round(bytes / 1024) + ' KB';
 }
 
 let saveTimer = null;
@@ -4424,6 +4428,36 @@ const FB_PUSHED_KEY = 'throughline.fbpushed'; // {entryId: updatedAt} per device
 function fbRoot(){ return fb.mod.doc(fb.db, 'throughline', fb.uid); }
 function fbEntryCol(){ return fb.mod.collection(fb.db, 'throughline', fb.uid, 'entries'); }
 function fbEntryDoc(id){ return fb.mod.doc(fb.db, 'throughline', fb.uid, 'entries', id); }
+function fbChatCol(){ return fb.mod.collection(fb.db, 'throughline', fb.uid, 'chats'); }
+function fbChatDoc(id){ return fb.mod.doc(fb.db, 'throughline', fb.uid, 'chats', id); }
+
+/* Conversations get their own subcollection for the same reason entries did:
+   they grow without a ceiling, and anything unbounded in the root document
+   eventually walks into Firestore's 1 MiB limit. Kept in a separate map from
+   the entry one so adding this does not invalidate what entries have already
+   pushed and force a full re-upload. */
+const FB_PUSHED_CHATS_KEY = 'throughline.fbpushedchats';
+function loadPushedChats(){
+  try{ return JSON.parse(localStorage.getItem(FB_PUSHED_CHATS_KEY) || '{}'); }catch(err){ return {}; }
+}
+function savePushedChats(m){
+  try{ localStorage.setItem(FB_PUSHED_CHATS_KEY, JSON.stringify(m)); }catch(err){}
+}
+
+/* An allow-list, not a delete-list. A chat holds only what is written here,
+   so nothing live-referenced can ride along the way __echoes once did and
+   turn a small conversation into a megabyte of nested entries. */
+function chatForStorage(c){
+  return {
+    id:        c.id,
+    createdAt: c.createdAt || 0,
+    updatedAt: c.updatedAt || 0,
+    title:     c.title || '',
+    messages:  (c.messages || []).map(m => ({
+      role: m.role, content: m.content, ts: m.ts || 0,
+    })),
+  };
+}
 
 function loadPushed(){
   try{ return JSON.parse(localStorage.getItem(FB_PUSHED_KEY) || '{}'); }catch(err){ return {}; }
@@ -4463,7 +4497,35 @@ async function cloudPull(){
     try{ take(JSON.parse(v.payload)); }catch(err){}
   });
 
-  const remote = Object.assign({}, rest || {}, { entries: Array.from(byId.values()) });
+  const chats = [];
+  const chatCol = await fb.mod.getDocs(fbChatCol());
+  chatCol.forEach(d => {
+    const v = d.data();
+    if (!v || !v.payload) return;
+    try{ chats.push(JSON.parse(v.payload)); }catch(err){}
+  });
+
+  /* A conversation this device pushed, which the server no longer has, was
+     deleted on another device. That is the whole tombstone: `pushed` is this
+     device's own record of what the server was holding, so its absence is
+     evidence rather than guesswork. A chat made here and not yet pushed is
+     not in the map, so it is never mistaken for a deletion. */
+  const pushedC  = loadPushedChats();
+  const remoteIds = new Set(chats.map(c => c && c.id));
+  const dropped   = Object.keys(pushedC).filter(id => !remoteIds.has(id));
+  if (dropped.length){
+    const kill = new Set(dropped);
+    state.chats = (state.chats || []).filter(c => !kill.has(c.id));
+    if (kill.has(curChatId)) curChatId = null;
+    dropped.forEach(id => delete pushedC[id]);
+    savePushedChats(pushedC);
+    save();
+  }
+
+  const remote = Object.assign({}, rest || {}, {
+    entries: Array.from(byId.values()),
+    chats:   chats,
+  });
   const before = new Map(state.entries.map(e => [e.id, e.updatedAt || 0]));
   mergeRemote(remote);
 
@@ -4478,6 +4540,21 @@ async function cloudPull(){
     }
   });
   if (changed) savePushed(pushed);
+
+  // Same for conversations: where our copy ended up identical to the server's,
+  // it is already there and does not need writing again.
+  let changedC = false;
+  const mineC = new Map((state.chats || []).map(c => [c.id, c]));
+  chats.forEach(r => {
+    if (!r || !r.id) return;
+    const m = mineC.get(r.id);
+    if (!m) return;
+    if ((m.updatedAt || 0) === (r.updatedAt || 0) &&
+        (m.messages || []).length === (r.messages || []).length){
+      if (pushedC[r.id] !== (m.updatedAt || 0)){ pushedC[r.id] = m.updatedAt || 0; changedC = true; }
+    }
+  });
+  if (changedC) savePushedChats(pushedC);
 }
 
 /* Last-write-wins per entry, never per whole document — writing on your phone
@@ -4492,6 +4569,26 @@ function mergeRemote(remote){
     if (!m){ state.entries.push(r); mine.set(r.id, r); added++; }
     else if ((r.updatedAt || 0) > (m.updatedAt || 0)){ Object.assign(m, r); updated++; }
   });
+  /* A conversation only ever grows, so the longer copy is the more complete
+     one and length decides first. Last-write-wins would let a device with a
+     fast clock and a stale copy truncate a conversation; the timestamp is
+     only used to break a tie at equal length. */
+  if (Array.isArray(remote.chats)){
+    if (!Array.isArray(state.chats)) state.chats = [];
+    const mineC = new Map(state.chats.map(c => [c.id, c]));
+    remote.chats.forEach(r => {
+      if (!r || !r.id) return;
+      if (!Array.isArray(r.messages)) r.messages = [];
+      const m = mineC.get(r.id);
+      if (!m){ state.chats.push(r); mineC.set(r.id, r); added++; return; }
+      const hers = r.messages.length, ours = (m.messages || []).length;
+      if (hers > ours || (hers === ours && (r.updatedAt || 0) > (m.updatedAt || 0))){
+        Object.assign(m, r); updated++;
+      }
+    });
+    state.chats.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  }
+
   const reportIds = new Set(state.reports.map(r => r.id));
   (remote.reports || []).forEach(r => { if (!reportIds.has(r.id)) state.reports.push(r); });
   // Newest profile wins; lessons union by text so neither device loses one.
@@ -4557,6 +4654,45 @@ async function cloudPush(){
       savePushed(pushed);
     }
 
+    /* Conversations, the same way. A blank one is UI state rather than
+       anything worth a document, so it is never written; `pruneChats` clears
+       it locally the moment you leave it. */
+    const pushedC = loadPushedChats();
+    const liveC   = new Map((state.chats || []).map(c => [c.id, c]));
+    const cWrites = [];
+    liveC.forEach((c, id) => {
+      if (!(c.messages || []).length) return;
+      if (pushedC[id] !== (c.updatedAt || 0)) cWrites.push({ id: id, chat: c });
+    });
+    Object.keys(pushedC).forEach(id => { if (!liveC.has(id)) cWrites.push({ id: id, gone: true }); });
+
+    for (const w of cWrites){
+      if (w.gone) continue;
+      w.payload = JSON.stringify(chatForStorage(w.chat));
+      const size = bytesOf(w.payload);
+      if (size > FB_DOC_MAX){
+        fbStatus('The conversation "' + (w.chat.title || 'untitled') + '" is ' + kb(size) +
+                 ' on its own, over the 1 MB limit for one document. Everything else synced; ' +
+                 'that conversation stays on this device.', true);
+        w.skip = true;
+        continue;
+      }
+      bytes += size;
+    }
+
+    const cQueue = cWrites.filter(w => !w.skip);
+    for (let i = 0; i < cQueue.length; i += FB_BATCH){
+      const chunk = cQueue.slice(i, i + FB_BATCH);
+      const batch = fb.mod.writeBatch(fb.db);
+      chunk.forEach(w => {
+        if (w.gone) batch.delete(fbChatDoc(w.id));
+        else batch.set(fbChatDoc(w.id), { payload: w.payload, updatedAt: w.chat.updatedAt || 0 });
+      });
+      await batch.commit();
+      chunk.forEach(w => { if (w.gone) delete pushedC[w.id]; else pushedC[w.id] = w.chat.updatedAt || 0; });
+      savePushedChats(pushedC);
+    }
+
     // Only once every entry is safely in its own document does the root lose
     // the copy it used to hold.
     await fb.mod.setDoc(fbRoot(), {
@@ -4568,9 +4704,11 @@ async function cloudPush(){
     });
 
     const at = new Date().toLocaleTimeString([], { hour:'numeric', minute:'2-digit' });
-    fbStatus(queue.length
-      ? 'Synced ' + at + ' \u00b7 ' + queue.length + ' ' + (queue.length === 1 ? 'entry' : 'entries') +
-        ' \u00b7 ' + kb(bytes)
+    const parts = [];
+    if (queue.length)  parts.push(queue.length + ' ' + (queue.length === 1 ? 'entry' : 'entries'));
+    if (cQueue.length) parts.push(cQueue.length + ' ' + (cQueue.length === 1 ? 'conversation' : 'conversations'));
+    fbStatus(parts.length
+      ? 'Synced ' + at + ' \u00b7 ' + parts.join(' \u00b7 ') + ' \u00b7 ' + kb(bytes)
       : 'Synced ' + at + ' \u00b7 nothing had changed');
   }catch(e){
     fbStatus('Sync failed: ' + (e.message || e), true);
