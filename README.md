@@ -96,6 +96,16 @@ Enter sends; Shift+Enter breaks the line. This is on in the chat composer and in
 
 The type scale was measured off chatgpt.com, not recalled: their body and conversation container are 16px/24px, the column is 720px, and the empty-state h1 is 24px/28px at weight 400. Thruline sets Inter, so matching those numbers would not match the look — Inter's x-height measures 3.7% taller and its advance width 5% wider than the system font at the same size, which puts 15.5px Inter within a rounding error of 16px system. So the chat reads at 15.5px/1.55, a 24px line box, which is what the sent bubble already used; the assistant text at 1.75 was the odd one out. If the Inter stack ever changes, these sizes need re-deriving, because they are optical matches rather than copied values.
 
+## Conversations sync too
+
+Chats get their own subcollection, one document each, for the reason entries did: a conversation grows without a ceiling, and anything unbounded in the root document eventually walks into Firestore's 1 MiB limit. Their pushed map is separate from the entry one, so adding this did not invalidate what entries had already uploaded.
+
+**Merging is not last-write-wins.** A conversation only ever grows, so the longer copy is the more complete one and length decides first, with `updatedAt` breaking a tie. Otherwise a device holding a stale copy with a fast clock could truncate a conversation it never saw the end of.
+
+**Deletion propagates without tombstones.** The pushed map is this device's own record of what the server was holding, so a chat that is in the map and missing from the server was deleted somewhere else and goes locally too. A chat made here and not yet pushed is not in the map, so it can never be mistaken for one.
+
+`chatForStorage` is an allow-list rather than a delete-list — nothing live-referenced can ride along the way `__echoes` once did. Blank conversations are UI state and are never written.
+
 ## On a phone
 
 `body.phone` is set from one matchMedia, so the CSS and the code cannot disagree about what a phone is: a coarse pointer **and** a small dimension, either one — a rotated iPhone is 812 wide and 375 tall and is still a phone, an iPad clears 560 both ways and keeps the desktop layout, and a desktop fails the pointer test at any size. Media queries read the layout viewport, which the iOS keyboard does not shrink, so it cannot flap while you type.
