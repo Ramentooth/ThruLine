@@ -474,6 +474,13 @@ body.phone .cg-sugg .gl svg{width:22px; height:22px;}
 
 /* ---- composer: always two rows, the way the iOS app draws it ---- */
 body.phone .cg-comp{padding:4px 11px calc(8px + env(safe-area-inset-bottom,0px));}
+/* Keyboard up: the home indicator is underneath it, so stop leaving room for
+   it, and drop the starter prompts the way the iOS app does the moment there
+   is something to type into. Both are the difference between the composer
+   hovering above the keyboard and sitting on it. */
+body.phone.kb .cg-comp{padding-bottom:7px;}
+body.phone.kb .cg-sugg,
+body.phone.hastext .cg-sugg{display:none;}
 body.phone .cg-note{display:none;}
 body.phone .comp-in,
 body.phone .comp-in.multi{
@@ -2939,8 +2946,28 @@ function syncViewport(){
   const vv = window.visualViewport;
   const h  = vv ? vv.height : window.innerHeight;
   document.documentElement.style.setProperty('--appvh', Math.round(h) + 'px');
+
+  /* How much of the layout viewport something is covering. The layout
+     viewport does not move for the keyboard but the visual one does, so the
+     difference is the keyboard. It matters because iOS keeps reporting the
+     home-indicator safe area while the keyboard is up, and the composer was
+     reserving 34pt for a strip the keyboard is already sitting on top of —
+     that was the gap. */
+  const covered = Math.max(0, Math.round((window.innerHeight || h) - h));
+  document.body.classList.toggle('kb', covered > 120);
+
   if (vv && document.body.classList.contains('chatmode') && isPhone() &&
       (vv.offsetTop > 0 || window.scrollY > 0)) window.scrollTo(0, 0);
+}
+
+/* Safari fires one resize partway through the keyboard animation and then
+   goes quiet, which leaves the shell measured against a height the keyboard
+   had not finished taking. Reading once more after it settles is what makes
+   the composer land flush against it. */
+let vvSettle = null;
+function syncViewportSoon(){
+  clearTimeout(vvSettle);
+  vvSettle = setTimeout(syncViewport, 320);
 }
 
 function syncPhone(){
@@ -3113,6 +3140,9 @@ function fitComposer(){
   /* On a phone the two-row layout is the resting state, not something the
      text earns, so `multi` stays off and the phone rules do the layout. */
   if (wrap) wrap.classList.toggle('multi', multi && !isPhone());
+
+  // Starter prompts are for a blank composer, not for one you are mid-sentence in.
+  document.body.classList.toggle('hastext', !!box.value.trim());
   box.style.height = 'auto';
   box.style.height = Math.min(box.scrollHeight, COMPOSER_MAX) + 'px';
 }
@@ -5087,6 +5117,10 @@ function wire(){
     window.visualViewport.addEventListener('resize', syncViewport);
     window.visualViewport.addEventListener('scroll', syncViewport);
   }
+  // Focus moving in or out is what summons and dismisses the keyboard, and is
+  // the one moment Safari's own events cannot be relied on to finish the job.
+  document.addEventListener('focusin',  () => { syncViewport(); syncViewportSoon(); });
+  document.addEventListener('focusout', () => { syncViewport(); syncViewportSoon(); });
   window.addEventListener('orientationchange', () => setTimeout(syncPhone, 120));
   $('#cgScrim').onclick = () => document.body.classList.remove('sb-open');
 
